@@ -1,0 +1,11 @@
+{
+  "id": "11-boarding-rush",
+  "title": "Boarding rush · recover after scanner timeout",
+  "passengers": [
+    { "ref": "costa", "scan": ["timeout"], "expect": { "decision": "NONE", "outcome": "gave_up" } },
+    { "ref": "okafor", "expect": { "decision": "ACCEPT", "outcome": "passed" } },
+    { "ref": "dubois", "expect": { "decision": "REJECT", "reason": "WRONG_GATE", "outcome": "turned_away" } },
+    { "ref": "tanaka", "expect": { "decision": "ACCEPT", "outcome": "passed" } }
+  ],
+  "expect": { "notices": ["TIMEOUT"], "alarms": [], "finalGateState": "READY", "breaches": 0 }
+}

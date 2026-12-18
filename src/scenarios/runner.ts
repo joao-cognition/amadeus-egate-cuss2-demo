@@ -93,16 +93,19 @@ function startGate(platform: GatePlatform, env: Record<string, string>): ChildPr
   return child;
 }
 
-export async function runScenario(s: Scenario, platform: GatePlatform, opts: { speed: number; pending: string[] }): Promise<ScenarioResult> {
+export async function runScenario(s: Scenario, platform: GatePlatform, opts: { speed: number; pending: string[]; publish?: (event: TwinEvent) => void }): Promise<ScenarioResult> {
   const started = Date.now();
   process.env.GATE_CLOCK = GATE_CLOCK;
   const events: TwinEvent[] = [];
   const hub = new TwinHub({ port: 0, host: '127.0.0.1', mode: 'test' });
-  hub.onEvent((e) => events.push(e));
+  hub.onEvent((e) => {
+    events.push(e);
+    opts.publish?.(e);
+  });
   const hubPort = await hub.listen();
   const hw = new VirtualGate(opts.speed);
   hw.faults = s.faults ?? {};
-  const plat = await startPlatform({ hardware: hw, cuss2Port: 0, skydevPort: 0, telemetrySink: (e) => hub.ingest(e) });
+  const plat = await startPlatform({ hardware: hw, cuss2Port: 0, skydevPort: platform === 'skydev' ? 0 : null, telemetrySink: (e) => hub.ingest(e) });
   hub.ingest({ ts: Date.now(), src: 'runner', type: 'scenario.start', id: s.id, title: s.title, platform });
 
   let exitCode: number | null = null;

@@ -9,6 +9,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "lab": "npm run twin:build && TWIN_MODE=test npm run twin:server",
+    "validate:lane": "tsx scripts/validate-lane.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "gate": "tsx src/gate/index.ts",
@@ -25,10 +27,12 @@
     "cuss2": "^2.3.93",
     "cuss2-typescript-models": "^1.0.6",
     "rxjs": "^7.8.2",
+    "three": "^0.180.0",
     "ws": "^8.23.3"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/three": "^0.180.0",
     "@types/ws": "^8.18.2",
     "playwright-core": "^1.66.1",
     "tsx": "^4.23.16",

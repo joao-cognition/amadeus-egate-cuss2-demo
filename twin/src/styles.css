@@ -17,6 +17,12 @@
 html, body { margin: 0; height: 100%; background: radial-gradient(1200px 600px at 20% -10%, #14224a 0%, var(--bg) 55%); color: var(--text); font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
 #app { height: 100vh; display: flex; flex-direction: column; }
 button { font: inherit; }
+#proof:not([hidden]) {display:flex;align-items:center;gap:2vw;padding:12px 22px;background:#122347;font-size:13px}
+#proof strong {margin-left:auto;color:#bdd1f8}
+#proof b {margin-left:5px;color:#899dca}
+#proof .good b {color:#4bf2bd}
+#proof .bad b {color:#ff768c}
+.replaybar[hidden] {display:none}
 
 /* header */
 .top { display: flex; align-items: center; gap: 24px; padding: 12px 20px; background: linear-gradient(90deg, #0a1022, #0d1733 60%, #0a1022); border-bottom: 1px solid var(--line); }

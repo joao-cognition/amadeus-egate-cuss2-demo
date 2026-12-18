@@ -30,6 +30,14 @@ flowchart LR
 
 ## Verification
 
+To validate a controller revision open a monitor with `npm run lab` (instead
+of `make demo`). In a second terminal run `npm run validate:lane -- cuss2 11`.
+This typechecks, runs unit tests, then launches a fresh emulator with **no
+SkyDev agent**. It observes each traveller at the exit independently of
+the controller's decisions. Unlike the regression suite this fails on any
+unmet expectation, including open tickets. `npm run validate:lane -- skydev 07`
+exercises the installed lane's two-occupant case. Replays land in `artifacts/`.
+
 | Command | Scope |
 |---|---|
 | `make test typecheck` | Domain, scanner and mock GPIO |

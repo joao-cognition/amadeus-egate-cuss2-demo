@@ -46,6 +46,7 @@ export interface LogLine {
 }
 
 export interface TwinState {
+  checks?: { typecheck?: boolean; test?: boolean; title: string };
   gateState: string;
   platform?: string;
   sdk?: string;
@@ -120,6 +121,14 @@ function synth(s: TwinState, e: TwinEvent, phase: Phase, name?: string) {
 export function apply(s: TwinState, e: TwinEvent): void {
   s.lastTs = e.ts;
   switch (e.type) {
+    case 'lab.start':
+      Object.assign(s, initialState(), { platform: e.platform, checks: { title: e.title }, scenario: undefined, banner: undefined, fatal: undefined });
+      log(s, e, 'info', `Validation started · ${e.title}`);
+      break;
+    case 'lab.check':
+      if (s.checks) s.checks[e.script as 'typecheck' | 'test'] = e.passed;
+      log(s, e, e.passed ? 'ok' : 'err', `${e.script} ${e.passed ? 'passed' : 'failed'}`);
+      break;
     case 'twin.reset':
       Object.assign(s, initialState(), { platform: s.platform, sdk: s.sdk, gateState: s.gateState, lastTs: e.ts });
       log(s, e, 'info', 'Simulation reset');

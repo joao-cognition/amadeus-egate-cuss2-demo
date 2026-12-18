@@ -11,7 +11,7 @@ const hub = new TwinHub({
   platformUrl: process.env.CUSS2_URL ?? (mode === 'emulator' ? 'http://127.0.0.1:7700' : undefined),
   platformSecret: process.env.CUSS2_CLIENT_SECRET ?? (mode === 'emulator' ? DEFAULT_CLIENT_SECRET : undefined),
   staticDir: join(ROOT, 'twin', 'dist'),
-  replayDirs: [join(ROOT, 'demo', 'replays'), join(ROOT, 'artifacts', 'scenarios', 'skydev'), join(ROOT, 'artifacts', 'scenarios', 'cuss2')],
+  replayDirs: [join(ROOT, 'demo', 'replays'), join(ROOT, 'artifacts'), join(ROOT, 'artifacts', 'scenarios', 'skydev'), join(ROOT, 'artifacts', 'scenarios', 'cuss2')],
 });
 const port = await hub.listen();
 console.log(`[twin] digital twin on http://localhost:${port}  (mode: ${mode})`);

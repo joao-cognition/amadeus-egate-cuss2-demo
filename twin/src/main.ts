@@ -50,6 +50,7 @@ function skeleton() {
       <span class="clock" id="clock"></span>
     </div>
   </header>
+  <section id="proof" hidden></section>
   <main class="grid">
     <section class="panel lane-panel">
       <div class="panel-title"><span>Live lane · top-down</span><span class="scenario" id="scenario"></span></div>
@@ -148,6 +149,21 @@ function setText(sel: string, text: string) {
 
 function render() {
   const now = clock();
+  const proof = app.querySelector<HTMLElement>('#proof')!;
+  proof.hidden = !state.checks && config.mode !== 'test';
+  if (!proof.hidden) {
+    const verdict = state.scenario?.passed;
+    const phases = [
+      ['TypeScript', state.checks?.typecheck],
+      ['Unit tests', state.checks?.test],
+      ['Lane simulator', state.scenario ? true : undefined],
+      ['Observed outcome', verdict],
+    ];
+    const detail = state.scenario?.checks?.filter(c => !c.ok).map(c => c.name).join(' · ');
+    const html = phases.map(([label, ok]) => `<span class="${ok === false ? 'bad' : ok ? 'good' : ''}">${label} <b>${ok === undefined ? '···' : ok ? 'PASS' : 'FAIL'}</b></span>`).join('') +
+      `<strong>${esc(detail || state.checks?.title || 'Waiting for validation')}</strong>`;
+    if (proof.innerHTML !== html) proof.innerHTML = html;
+  }
   lane.render(state, now);
   const platform = state.platform === 'cuss2' ? 'IATA CUSS 2' : state.platform === 'skydev' ? 'SkyDev SDK v1 · legacy' : 'platform: -';
   const mode = app.querySelector('#b-mode')!;
