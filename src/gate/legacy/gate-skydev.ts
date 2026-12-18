@@ -27,6 +27,8 @@ var g_poll: any = null;
 var g_led = -1;
 var g_boarded = new BoardedRegistry();
 var g_txnStart = 0;
+var g_accepted = false;
+var g_alarms = 0;
 
 function led(mask: number) {
   if (mask === g_led) return;
@@ -64,6 +66,7 @@ function goReady() {
   g_bp = null;
   g_mrz = null;
   g_waiting = null;
+  g_accepted = false;
   setState('READY');
   led(SD.LED_GREEN);
   SD.SkyDev_OcrEnable(0);
@@ -143,6 +146,7 @@ function onBarcode(dev: number, hex: string) {
   step('boarded', 'ok', bc.detail);
   door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
     if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+    if (g_state !== 'PROCESSING') return;
     g_waiting = 'ENTER';
     clearTimer();
     g_timer = setTimeout(function () {
@@ -216,8 +220,14 @@ function onCamera(dev: number, hex: string) {
 
 function accept() {
   g_waiting = null;
+  g_accepted = true;
   g_boarded.add(g_bp!);
   T.emit('gate.decision', { txn: g_txn, result: 'ACCEPT', passenger: passengerInfo(), stage: 'mantrap', ms: Date.now() - g_txnStart });
+  openExit();
+}
+
+function openExit() {
+  g_waiting = 'EXIT_OPENING';
   led(SD.LED_GREEN | SD.LED_BLINK);
   step('doors', 'active', 'Exit door opening');
   door(SD.DOOR_EXIT, SD.DOOR_CMD_OPEN, function (rc) {
@@ -225,6 +235,7 @@ function accept() {
       step('doors', 'fail', 'Exit door jammed');
       return outOfService('DOOR_JAM', 'Exit door jammed');
     }
+    if (g_waiting !== 'EXIT_OPENING') return;
     g_waiting = 'EXIT';
     clearTimer();
     g_timer = setTimeout(function () {
@@ -235,6 +246,7 @@ function accept() {
 }
 
 function closeExit() {
+  if (g_state !== 'PROCESSING') return;
   g_waiting = null;
   clearTimer();
   door(SD.DOOR_EXIT, SD.DOOR_CMD_CLOSE, function () {
@@ -244,13 +256,70 @@ function closeExit() {
   });
 }
 
+/*
+ * SKY-102: more than one occupant on a single authorisation. Hold the exit closed, flash red
+ * and open the entry so the follower can step back. Checks resume only once the mantrap is
+ * back to one occupant and the entry door has closed again.
+ */
+function raiseTailgating(count: number) {
+  clearTimer();
+  g_alarms++;
+  g_waiting = 'ALARM';
+  setState('ALARM', { reason: 'TAILGATING' });
+  T.emit('gate.alarm', { kind: 'TAILGATING', active: true, detail: count + ' people in the lane - one passenger at a time, please step back' });
+  led(SD.LED_RED | SD.LED_BLINK);
+  SD.SkyDev_OcrEnable(0);
+  SD.SkyDev_CamEnable(0);
+  door(SD.DOOR_EXIT, SD.DOOR_CMD_CLOSE, function (rc) {
+    if (rc === SD.SKYDEV_E_JAM) outOfService('DOOR_JAM', 'Exit door jammed');
+  });
+  holdForStepBack();
+}
+
+function holdForStepBack() {
+  var seq = g_alarms;
+  g_waiting = 'ALARM';
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
+    if (g_state !== 'ALARM' || seq !== g_alarms) return;
+    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+    g_waiting = 'STEP_BACK';
+    onPirCount(g_pir);
+  });
+}
+
+function closeAfterStepBack() {
+  var seq = g_alarms;
+  g_waiting = 'ALARM_CLOSING';
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function (rc) {
+    if (g_state !== 'ALARM' || seq !== g_alarms || g_waiting !== 'ALARM_CLOSING') return;
+    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+    T.emit('gate.alarm', { kind: 'TAILGATING', active: false, detail: g_pir === 1 ? 'Single occupancy restored' : 'Lane empty' });
+    if (g_pir === 0) {
+      T.emit('gate.txn.end', { txn: g_txn, outcome: 'ABANDONED' });
+      return goReady();
+    }
+    setState('PROCESSING');
+    led(g_accepted ? SD.LED_GREEN | SD.LED_BLINK : SD.LED_AMBER);
+    if (g_accepted) openExit();
+    else if (g_mrz) askFace();
+    else askPassport();
+  });
+}
+
 function onPirCount(count: number) {
-  if (g_waiting === 'ENTER' && count >= 1) {
+  if (count >= 2 && g_state === 'PROCESSING' && g_waiting !== 'RETURN') {
+    raiseTailgating(count);
+  } else if (g_state === 'ALARM') {
+    if (g_waiting === 'STEP_BACK' && count <= 1) closeAfterStepBack();
+    else if (g_waiting === 'ALARM_CLOSING' && count >= 2) holdForStepBack();
+  } else if (g_waiting === 'ENTER' && count >= 1) {
     g_waiting = null;
     clearTimer();
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () { askPassport(); });
+    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () {
+      if (g_state === 'PROCESSING' && g_waiting === null) askPassport();
+    });
   } else if (g_waiting === 'EXIT' && count === 0) {
-    setTimeout(closeExit, 600);
+    setTimeout(function () { if (g_waiting === 'EXIT_CLOSING') closeExit(); }, 600);
     g_waiting = 'EXIT_CLOSING';
   } else if (g_waiting === 'RETURN' && count === 0) {
     g_waiting = null;
