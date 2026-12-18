@@ -1,7 +1,6 @@
 {
   "_doc": "Tickets whose acceptance scenarios are expected to fail until the ticket ships. Their results are reported but do not fail CI. Remove a ticket from this list in the PR that delivers it. Every scenario run on the cuss2 platform counts towards SKY-101.",
   "pending": {
-    "SKY-101": "Gate app must run on a CUSS 2 platform (emulator, sandbox, Raspberry Pi)",
-    "SKY-102": "Tailgating detection with alarm and door hold"
+    "SKY-101": "Gate app must run on a CUSS 2 platform (emulator, sandbox, Raspberry Pi)"
   }
 }
