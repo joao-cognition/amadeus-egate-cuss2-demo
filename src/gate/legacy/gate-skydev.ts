@@ -215,6 +215,7 @@ function onCamera(dev: number, hex: string) {
 }
 
 function accept() {
+  if (g_pir !== 1 || g_state !== 'PROCESSING') return;
   g_waiting = null;
   g_boarded.add(g_bp!);
   T.emit('gate.decision', { txn: g_txn, result: 'ACCEPT', passenger: passengerInfo(), stage: 'mantrap', ms: Date.now() - g_txnStart });
@@ -244,11 +245,62 @@ function closeExit() {
   });
 }
 
+function closeEntryForChecks() {
+  clearTimer();
+  g_waiting = 'ENTRY_CLOSING';
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function (rc) {
+    if (rc !== SD.SKYDEV_OK) outOfService('DOOR_JAM', 'Entry door failed to close');
+    // A successful command can arrive ahead of queued PIR events. Wait for
+    // CLOSED in the same polled event stream as the occupancy count.
+  });
+}
+
+function holdForTailgater() {
+  clearTimer();
+  SD.SkyDev_OcrEnable(0);
+  SD.SkyDev_CamEnable(0);
+  if (g_state !== 'ALARM') {
+    setState('ALARM', { reason: 'TAILGATING' });
+    T.emit('gate.alarm', { kind: 'TAILGATING', active: true, detail: 'One passenger at a time. Please step back.' });
+    led(SD.LED_RED | SD.LED_BLINK);
+  }
+  // Finish a pending close before reversing the entry actuator.
+  if (g_waiting === 'ENTRY_CLOSING') return;
+  g_waiting = 'ENTRY_REOPENING';
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
+    if (rc !== SD.SKYDEV_OK) return outOfService('DOOR_JAM', 'Entry door failed to reopen');
+    g_waiting = 'STEP_BACK';
+    if (g_pir <= 1) closeEntryForChecks();
+  });
+}
+
+function onEntryClosed() {
+  g_waiting = null;
+  if (g_pir > 1) return holdForTailgater();
+  if (g_state === 'ALARM') {
+    T.emit('gate.alarm', { kind: 'TAILGATING', active: false });
+    setState('PROCESSING');
+    led(SD.LED_AMBER);
+  }
+  if (g_pir !== 1) {
+    T.emit('gate.txn.end', { txn: g_txn, outcome: 'NO_ENTRY' });
+    return goReady();
+  }
+  if (g_mrz) askFace();
+  else askPassport();
+}
+
 function onPirCount(count: number) {
   if (g_waiting === 'ENTER' && count >= 1) {
-    g_waiting = null;
-    clearTimer();
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () { askPassport(); });
+    if (count > 1) return holdForTailgater();
+    closeEntryForChecks();
+  } else if (g_waiting === 'STEP_BACK' && count <= 1) {
+    closeEntryForChecks();
+  } else if (g_waiting === 'ENTRY_CLOSING' && count > 1 && g_state !== 'ALARM') {
+    holdForTailgater();
+  } else if ((g_waiting === 'PASSPORT' || g_waiting === 'FACE') && count !== 1) {
+    if (count > 1) return holdForTailgater();
+    onEntryClosed();
   } else if (g_waiting === 'EXIT' && count === 0) {
     setTimeout(closeExit, 600);
     g_waiting = 'EXIT_CLOSING';
@@ -283,6 +335,9 @@ function onBcrError(dev: number, hex: string) {
 
 function onDoorState(dev: number, hex: string) {
   var st = parseInt(hex, 16);
+  if (dev === SD.DOOR_ENTRY && st === SD.DOOR_ST_CLOSED && g_waiting === 'ENTRY_CLOSING') {
+    onEntryClosed();
+  }
   if (st === SD.DOOR_ST_JAM && g_state !== 'OUT_OF_SERVICE') T.emit('gate.log', { level: 'warn', msg: 'door ' + dev + ' reports JAM' });
 }
 
