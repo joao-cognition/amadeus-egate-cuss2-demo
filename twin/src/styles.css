@@ -227,3 +227,48 @@ button { font: inherit; }
 @keyframes alarm { 50% { filter: brightness(1.35); transform: translate(-50%, 0) scale(1.02); } }
 @keyframes slidein { from { opacity: 0; transform: translateX(-8px); } }
 @media (max-width: 1400px) { .grid { grid-template-columns: minmax(0, 1fr) 360px; } .kpis { grid-template-columns: repeat(3, 1fr) 1fr; } .kpis .kpi:nth-child(n+4) { display: none; } }
+.view-switch {position:absolute;bottom:14px;right:14px;cursor:pointer;border:1px solid #fff7;background:#081934e0;padding:8px 14px;color:white;border-radius:7px;font-size:13px;font-weight:bold}
+.lane-wrap canvas {position:absolute;inset:0}
+.over {color:#ff536b}
+.kpis {grid-template-columns:repeat(4,1fr) 2fr 1.8fr}
+.kpis .kpi:nth-child(n+5) {display:none}
+.kpis .kpi:nth-child(4) {display:flex}
+.lane-panel .panel-title {gap:12px}
+.scenario {text-align:right}
+.lane-panel .lane-wrap .banner {min-width:min(90%,440px);max-width:94%}
+.b-title {font-size:clamp(16px,1.4vw,26px)}
+.grid {grid-template-columns:minmax(0,1fr) clamp(315px,25vw,430px)}
+.side .step {padding:clamp(3px,.68vh,9px) 8px}
+.step>div {min-width:0}
+.step-detail {max-width:100%}
+.controls {gap:6px}
+.controls button {padding:7px 10px}
+.top {gap:1vw}
+.brand {min-width:auto}
+.flap {letter-spacing:.05em}
+.badge {font-size:11px;letter-spacing:.04em}
+.kpi-v {font-size:clamp(22px,2.3vw,44px)}
+.kpi-l {letter-spacing:.05em}
+.chart-title {letter-spacing:.04em}
+.chart {height:clamp(45px,8vh,85px)}
+.chart-box,.kpi {min-width:0}
+.hbar {grid-template-columns:minmax(0,1.4fr) 1fr 18px}
+.panel {padding:10px}
+.top {padding:10px 15px}
+@media(max-width:1250px) {
+  .product,.clock,.legend,.flap {display:none}
+  .chart-title {font-size:9px}
+  .grid {padding:7px;gap:7px}
+  .kpis {gap:5px}
+  #proof:not([hidden]) {font-size:11px}
+}
+@media(max-height:800px) {
+  .step-label {font-size:12px}
+  .step-detail {min-height:0;font-size:10px}
+  .side {gap:6px}
+  .side .step {padding:3px 6px}
+  .pipeline {gap:3px}
+  .panel-title {margin-bottom:5px}
+  .docs code {padding:2px;font-size:10px}
+  .doc-row {margin-bottom:2px}
+}

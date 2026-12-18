@@ -8,8 +8,10 @@ controller. A second interface on the same lane speaks a subset of IATA CUSS 2.
 make demo
 ```
 
-Use Node 22 and Make. Visit [the twin](http://localhost:7800), select
-**Boarding rush**, then **Tailgater**. The first build installs dependencies;
+Use Node 22 and Make. Visit [the 3D twin](http://localhost:7800), select
+**Run tailgating test** and compare Accepted with Airside. Diagnostics opens
+the event stream, traffic controls and charts. Use the Top view switch for
+an overhead camera or `/?flat=1` for a non-WebGL plan. The first build installs dependencies;
 subsequent local runs need no external service. Restart to reset the controller,
 including the boarded registry. Keep these local-only development services private.
 
