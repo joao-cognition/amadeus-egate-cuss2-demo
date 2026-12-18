@@ -54,8 +54,11 @@ understands stub tokens, not photographs. No passport reader is fitted.
    Verify both flaps and LEDs visually and scan a synthetic BCBP when prompted.
    `make pi-smoke-mock` on a laptop tests software only.
 5. Forward `ssh -N -L 7700:127.0.0.1:7700 "$PI_HOST"`. In another terminal
-   check `curl http://127.0.0.1:7700/health`. After SKY-101, point the gate
-   at this tunnel. Use an isolated `EGATE_DATA_DIR` copy of `data/` with
-   passport and face requirements disabled for this scanner-only model.
+   check `curl http://127.0.0.1:7700/health`. Verify that the platform reports
+   the model Pi backend. On the workstation set `EGATE_DATA_DIR` to an
+   isolated copy of `data/` and set both `requirePassport` and `requireFace`
+   to false in its `gate.json` for this scanner-only model. With both client
+   variables from step 2 exported, run the same controller using
+   `CUSS2_URL=http://127.0.0.1:7700 GATE_PLATFORM=cuss2 npm run gate`.
    Move the figure in after entry opens and remove it when exit opens.
    Stop power immediately if a servo stalls.

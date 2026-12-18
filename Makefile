@@ -25,7 +25,7 @@ test: node_modules
 scenarios: node_modules
 	npm run scenarios -- --platform skydev
 
-## Scenario suite with the gate on CUSS 2 (pending SKY-101 on main)
+## Scenario suite with the gate on CUSS 2
 scenarios-cuss2: node_modules
 	npm run scenarios -- --platform cuss2
 
