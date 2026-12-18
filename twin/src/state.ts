@@ -86,6 +86,7 @@ export function initialState(): TwinState {
     decisions: [],
     alarms: {},
     alarmCount: 0,
+    breaches: 0,
     enabled: new Set(),
     flash: {},
     hasWorld: false,
@@ -122,7 +123,7 @@ export function apply(s: TwinState, e: TwinEvent): void {
   s.lastTs = e.ts;
   switch (e.type) {
     case 'lab.start':
-      Object.assign(s, initialState(), { platform: e.platform, checks: { title: e.title }, scenario: undefined, banner: undefined, fatal: undefined });
+      Object.assign(s, initialState(), { platform: e.platform, checks: { title: e.title }, scenario: undefined, banner: undefined, fatal: undefined, appState: undefined, sdk: undefined });
       log(s, e, 'info', `Validation started · ${e.title}`);
       break;
     case 'lab.check':
