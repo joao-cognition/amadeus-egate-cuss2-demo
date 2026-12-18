@@ -1,6 +1,8 @@
 import './styles.css';
+import './presentation.css';
 import { apply, initialState, STEP_LABEL, STEPS, type TwinEvent, type TwinState } from './state';
 import { LANE_SVG, LaneView } from './lane';
+import { Terminal } from './terminal';
 import { reasonsChart, throughputChart } from './charts';
 
 interface Site {
@@ -21,7 +23,7 @@ const MODE_LABEL: Record<string, string> = { emulator: 'CUSS 2 EMULATOR', sandbo
 let state: TwinState = initialState();
 let site: Site;
 let config: Config = { mode: 'emulator', label: 'emulator', canSpawn: false, canInject: false, platformUrl: null };
-let lane: LaneView;
+let lane: LaneView | Terminal;
 let clock: () => number = () => Date.now();
 let isReplay = false;
 
@@ -38,7 +40,7 @@ function skeleton() {
   app.className = embed ? 'embed' : '';
   app.innerHTML = `
   <header class="top">
-    <div class="brand"><span class="logo">${esc(site.brand.company)}</span><span class="product">E-Gate Digital Twin</span></div>
+    <div class="brand"><span class="logo">${esc(site.brand.company)}</span><span class="product">Gate simulation</span></div>
     <div class="gateinfo">
       <div class="gate-id">GATE <b>${esc(site.gate.gateId)}</b></div>
       <div class="flap" id="flap"></div>
@@ -47,17 +49,23 @@ function skeleton() {
       <span class="badge" id="b-mode"></span>
       <span class="badge" id="b-platform"></span>
       <span class="badge state" id="b-state"></span>
-      <span class="clock" id="clock"></span>
+      <button id="inspect">Diagnostics</button>
     </div>
   </header>
   <section id="proof" hidden></section>
   <main class="grid">
     <section class="panel lane-panel">
-      <div class="panel-title"><span>Live lane · top-down</span><span class="scenario" id="scenario"></span></div>
-      <div class="lane-wrap">${LANE_SVG}<div class="banner" id="banner"></div></div>
+      <div class="lane-wrap">${LANE_SVG}</div>
+      <div class="caption"><span class="scenario" id="scenario"></span><div id="action"></div></div>
       <div class="controls" id="controls"></div>
     </section>
     <aside class="side">
+      <div class="summary">
+        <div class="eyebrow">Gate ${esc(site.gate.gateId)} &nbsp; / &nbsp; ${esc(site.brand.terminal)}</div>
+        <h1>Boarding control</h1>
+        <div class="readings"><div><strong id="authorised">0</strong>Accepted</div><div><strong id="observed">0</strong>Airside</div></div>
+        <div class="banner" id="banner"></div>
+      </div>
       <section class="panel">
         <div class="panel-title"><span>Decision pipeline</span><span class="txn" id="txn"></span></div>
         <ol class="pipeline" id="pipeline">${STEPS.map((s) => `<li id="step-${s}" class="step"><svg viewBox="0 0 24 24" class="step-icon">${icon[s]}</svg><div><div class="step-label">${STEP_LABEL[s]}</div><div class="step-detail"></div></div><span class="step-dot"></span></li>`).join('')}</ol>
@@ -74,7 +82,8 @@ function skeleton() {
     </aside>
     <section class="panel kpis">
       <div class="kpi"><span class="kpi-v" id="k-proc">0</span><span class="kpi-l">Processed</span></div>
-      <div class="kpi ok"><span class="kpi-v" id="k-ok">0</span><span class="kpi-l">Boarded</span></div>
+      <div class="kpi ok"><span class="kpi-v" id="k-ok">0</span><span class="kpi-l">Accepted</span></div>
+      <div class="kpi"><span class="kpi-v" id="airside">–</span><span class="kpi-l">Airside</span></div>
       <div class="kpi ko"><span class="kpi-v" id="k-ko">0</span><span class="kpi-l">Refused</span></div>
       <div class="kpi"><span class="kpi-v" id="k-ms">-</span><span class="kpi-l">Avg decision</span></div>
       <div class="kpi"><span class="kpi-v" id="k-tp">0</span><span class="kpi-l">Pax / min</span></div>
@@ -85,6 +94,16 @@ function skeleton() {
   </main>
   <div class="replaybar" id="replaybar" hidden></div>`;
   lane = new LaneView(app.querySelector('svg.lane-svg') as SVGSVGElement);
+  const inspect = app.querySelector<HTMLButtonElement>('#inspect')!;
+  inspect.onclick = () => {
+    const open = app.classList.toggle('inspect');
+    inspect.textContent = open ? 'Close diagnostics' : 'Diagnostics';
+  };
+  const action = app.querySelector('#action')!;
+  if(config.canSpawn && !q.has('replay')) {
+    action.innerHTML = '<button id="incident">Run tailgating test</button>';
+    action.querySelector('button')!.onclick = () => (app.querySelector('[data-spawn*="tailgater"]') as HTMLButtonElement)?.click();
+  }
   app.querySelector('#controls')!.addEventListener('click', async (ev) => {
     const b = (ev.target as HTMLElement).closest('button');
     if (!b) return;
@@ -103,6 +122,14 @@ function skeleton() {
 
   lane.setGateName(`GATE ${site.gate.gateId} · ${site.brand.terminal.toUpperCase()}`);
   lane.setBoard(boardSvg());
+  const host = app.querySelector<HTMLElement>('.lane-wrap')!;
+  const here=site.flights.find(f=>f.gate===site.gate.gateId)!;
+  if (!q.has('flat')) {
+    try {
+      lane = new Terminal(host,site.gate.gateId,`${here.carrier}${here.number}   ${here.to}`);
+      host.querySelector('svg')!.remove();
+    } catch { console.warn('Using plan view'); }
+  }
 }
 
 function boardSvg(): string {
@@ -156,18 +183,15 @@ function render() {
     const phases = [
       ['TypeScript', state.checks?.typecheck],
       ['Unit tests', state.checks?.test],
-      ['Lane simulator', state.scenario ? true : undefined],
-      ['Observed outcome', verdict],
+      ['Lane test', verdict],
     ];
-    const detail = state.scenario?.checks?.filter(c => !c.ok).map(c => c.name).join(' · ');
-    const html = phases.map(([label, ok]) => `<span class="${ok === false ? 'bad' : ok ? 'good' : ''}">${label} <b>${ok === undefined ? '···' : ok ? 'PASS' : 'FAIL'}</b></span>`).join('') +
-      `<strong>${esc(detail || state.checks?.title || 'Waiting for validation')}</strong>`;
+    const html = phases.map(([label, ok]) => `<span class="${ok === false ? 'bad' : ok ? 'good' : ''}">${label} <b>${ok === undefined ? '···' : ok ? 'Passed' : 'Failed'}</b></span>`).join('');
     if (proof.innerHTML !== html) proof.innerHTML = html;
   }
   lane.render(state, now);
-  const platform = state.platform === 'cuss2' ? 'IATA CUSS 2' : state.platform === 'skydev' ? 'SkyDev SDK v1 · legacy' : 'platform: -';
+  const platform = state.platform === 'cuss2' ? 'IATA CUSS 2' : state.platform === 'skydev' ? 'SkyDev v1' : '';
   const mode = app.querySelector('#b-mode')!;
-  mode.textContent = isReplay ? 'REPLAY' : MODE_LABEL[config.mode] ?? config.mode.toUpperCase();
+  mode.textContent = isReplay ? 'Replay' : config.mode === 'test' ? 'Live test' : config.mode==='emulator' ? 'Emulator' : config.mode;
   mode.className = `badge mode-${isReplay ? 'replay' : config.mode}`;
   const pb = app.querySelector('#b-platform')!;
   pb.textContent = platform;
@@ -180,7 +204,7 @@ function render() {
   setText('#flap', ours ? `${ours.carrier} ${ours.number}  →  ${ours.to}   ${ours.std}   ${ours.status}` : '');
   setText('#txn', state.txn ? `TXN #${state.txn}` : '');
   const sc = app.querySelector('#scenario')!;
-  sc.innerHTML = state.scenario ? `${esc(state.scenario.title)}${state.scenario.passed === undefined ? '' : state.scenario.passed ? ' <b class="pass">PASS</b>' : ' <b class="fail">FAIL</b>'}` : '';
+  sc.textContent = state.scenario?.title ?? state.checks?.title ?? 'Waiting for a passenger';
 
   for (const s of STEPS) {
     const li = app.querySelector(`#step-${s}`)!;
@@ -195,7 +219,14 @@ function render() {
   const b = state.banner;
   const banner = app.querySelector('#banner') as HTMLElement;
   const ttl = b ? (b.sticky ? Infinity : b.kind === 'notice' ? 1800 : b.kind === 'breach' ? 5000 : 2600) : 0;
-  if (b && now - b.at < ttl) {
+  if (state.breaches || state.alarms.TAILGATING || state.scenario?.passed === true) {
+    const breach = Boolean(state.breaches);
+    const alarm = state.alarms.TAILGATING;
+    banner.className = `banner show ${breach?'b-breach':alarm?'b-alarm':'b-accept'}`;
+    banner.textContent = breach ? 'Breach: unscanned traveller passed' : alarm ? 'Tailgating detected · Exit held' :
+      state.scenario?.id === '07-tailgating' ? 'Follower stopped · Lane clear' : 'All lane checks passed';
+    delete banner.dataset.k;
+  } else if (b && now - b.at < ttl) {
     banner.className = `banner show b-${b.kind}`;
     const html = `<div class="b-title">${esc(b.title)}</div><div class="b-sub">${esc(b.subtitle)}</div>`;
     if (banner.dataset.k !== html) {
@@ -203,7 +234,9 @@ function render() {
       banner.dataset.k = html;
     }
   } else {
-    banner.className = 'banner';
+    banner.className = 'banner show';
+    banner.textContent = state.presence>1 ? 'Two occupants detected' : state.presence===1 ? 'Checking passenger' : state.gateState === 'READY' ? 'Ready for next scan' : 'Waiting for lane';
+    delete banner.dataset.k;
   }
 
   const logEl = app.querySelector('#log')!;
@@ -219,6 +252,12 @@ function render() {
   const recent = state.decisions.filter((d) => d.ts > now - 60000 && d.result === 'ACCEPT').length;
   setText('#k-proc', String(state.decisions.length));
   setText('#k-ok', String(ok));
+  const count = [...state.people.values()].filter(p=>p.phase==='passed').length;
+  setText('#authorised',String(ok));
+  setText('#observed',state.hasWorld || !state.txn ? String(count) : '–');
+  app.querySelector('#observed')!.classList.toggle('over',count>ok);
+  setText('#airside', state.hasWorld ? String(count) : '–');
+  app.querySelector('#airside')!.classList.toggle('over',state.hasWorld && count > ok);
   setText('#k-ko', String(ko));
   setText('#k-ms', ms.length ? `${(ms.reduce((a, b) => a + b, 0) / ms.length / 1000).toFixed(1)}s` : '-');
   setText('#k-tp', String(recent));
@@ -248,6 +287,7 @@ function connectLive() {
       for (const e of msg.history as TwinEvent[]) apply(state, e);
       controls();
     } else if (msg.kind === 'event') {
+      if (msg.event.type === 'lab.start') lane.reset();
       apply(state, msg.event);
     }
   };
@@ -284,10 +324,14 @@ async function startReplay(name: string) {
   const bar = app.querySelector('#replaybar') as HTMLElement;
   bar.hidden = false;
   const list = await (await fetch('/api/replays')).json().catch(() => []);
+  const description = (r: {name:string;title:string}) => {
+    const ticket = /^(SKY-\d+)-(before|after)/.exec(r.name);
+    return ticket ? `${ticket[1]} · ${ticket[2]} · ${r.title.split(' (')[0]}` : r.title;
+  };
   bar.innerHTML = `<button id="rp-play"></button><button id="rp-restart">⟲</button>
     <select id="rp-speed">${[0.5, 1, 2, 4].map((s) => `<option value="${s}" ${s === speed ? 'selected' : ''}>${s}x</option>`).join('')}</select>
     <div class="rp-track"><div class="rp-fill" id="rp-fill"></div></div>
-    <select id="rp-pick">${list.map((r: any) => `<option value="${esc(r.name)}" ${r.name === name ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}</select>`;
+    <select id="rp-pick" aria-label="Replay">${list.map((r: any) => `<option value="${esc(r.name)}" ${r.name === name ? 'selected' : ''}>${esc(description(r))}</option>`).join('')}</select>`;
   const playBtn = bar.querySelector('#rp-play') as HTMLButtonElement;
   const sync = () => (playBtn.textContent = playing ? '❚❚' : '▶');
   sync();
