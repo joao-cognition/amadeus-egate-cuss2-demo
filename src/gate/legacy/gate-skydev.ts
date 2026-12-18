@@ -27,6 +27,8 @@ var g_poll: any = null;
 var g_led = -1;
 var g_boarded = new BoardedRegistry();
 var g_txnStart = 0;
+var g_held: string | null = null;
+var g_heldOcr: string | null = null;
 
 function led(mask: number) {
   if (mask === g_led) return;
@@ -64,6 +66,8 @@ function goReady() {
   g_bp = null;
   g_mrz = null;
   g_waiting = null;
+  g_held = null;
+  g_heldOcr = null;
   setState('READY');
   led(SD.LED_GREEN);
   SD.SkyDev_OcrEnable(0);
@@ -77,6 +81,7 @@ function passengerInfo() {
 
 function reject(reason: RejectReason, detail: string, inside: boolean) {
   clearTimer();
+  g_waiting = null;
   T.emit('gate.decision', { txn: g_txn, result: 'REJECT', reason: reason, reasonText: REASON_TEXT[reason], detail: detail, passenger: passengerInfo(), stage: inside ? 'mantrap' : 'entry', ms: Date.now() - g_txnStart });
   led(SD.LED_RED);
   if (!inside) {
@@ -171,6 +176,12 @@ function askPassport() {
 }
 
 function onOcr(dev: number, hex: string) {
+  if ((g_waiting === 'TAILGATE' || g_waiting === 'TAILGATE_CLEARING') && g_held === 'PASSPORT') {
+    // checks resume once the lane holds one person again; keep the read until then
+    SD.SkyDev_OcrEnable(0);
+    g_heldOcr = hex;
+    return;
+  }
   if (g_waiting !== 'PASSPORT') return;
   SD.SkyDev_OcrEnable(0);
   clearTimer();
@@ -218,6 +229,12 @@ function accept() {
   g_waiting = null;
   g_boarded.add(g_bp!);
   T.emit('gate.decision', { txn: g_txn, result: 'ACCEPT', passenger: passengerInfo(), stage: 'mantrap', ms: Date.now() - g_txnStart });
+  openExit();
+}
+
+function openExit() {
+  g_waiting = 'EXIT_OPENING';
+  if (g_pir >= 2) return tailgate();
   led(SD.LED_GREEN | SD.LED_BLINK);
   step('doors', 'active', 'Exit door opening');
   door(SD.DOOR_EXIT, SD.DOOR_CMD_OPEN, function (rc) {
@@ -225,6 +242,7 @@ function accept() {
       step('doors', 'fail', 'Exit door jammed');
       return outOfService('DOOR_JAM', 'Exit door jammed');
     }
+    if (g_waiting !== 'EXIT_OPENING') return;
     g_waiting = 'EXIT';
     clearTimer();
     g_timer = setTimeout(function () {
@@ -244,11 +262,72 @@ function closeExit() {
   });
 }
 
+// Raised when the mantrap counts a second person during a transaction: hold the exit,
+// open the entry so the unscanned follower can step back, and pause the checks.
+function tailgate() {
+  var exitMoving = g_waiting === 'EXIT' || g_waiting === 'EXIT_OPENING';
+  g_held = g_waiting;
+  g_waiting = 'TAILGATE';
+  clearTimer();
+  if (g_held !== 'PASSPORT') SD.SkyDev_OcrEnable(0);
+  SD.SkyDev_CamEnable(0);
+  setState('ALARM', { reason: 'TAILGATING' });
+  T.emit('gate.alarm', { kind: 'TAILGATING', active: true, detail: 'One passenger at a time - please step back' });
+  led(SD.LED_RED | SD.LED_BLINK);
+  if (exitMoving) door(SD.DOOR_EXIT, SD.DOOR_CMD_CLOSE, function () {});
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
+    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+    if (g_waiting === 'TAILGATE' && g_pir <= 1) onPirCount(g_pir);
+  });
+}
+
+function clearTailgate() {
+  g_waiting = 'TAILGATE_CLEARING';
+  door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function (rc) {
+    if (g_waiting !== 'TAILGATE_CLEARING') return;
+    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+    if (g_pir >= 2) {
+      // someone came back in while the entry was closing
+      g_waiting = 'TAILGATE';
+      return door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function () {
+        if (g_waiting === 'TAILGATE' && g_pir <= 1) onPirCount(g_pir);
+      });
+    }
+    var held = g_held;
+    var ocr = g_heldOcr;
+    g_held = null;
+    g_heldOcr = null;
+    T.emit('gate.alarm', { kind: 'TAILGATING', active: false });
+    if (g_pir === 0) {
+      // the traveller left with the follower: nobody to board
+      T.emit('gate.txn.end', { txn: g_txn, outcome: 'ABANDONED' });
+      return goReady();
+    }
+    setState('PROCESSING');
+    led(SD.LED_AMBER);
+    if (held === 'EXIT' || held === 'EXIT_OPENING') return openExit();
+    if (held === 'FACE') return askFace();
+    if (ocr) {
+      g_waiting = 'PASSPORT';
+      return onOcr(0, ocr);
+    }
+    askPassport();
+  });
+}
+
 function onPirCount(count: number) {
-  if (g_waiting === 'ENTER' && count >= 1) {
-    g_waiting = null;
+  var inTxn = g_state === 'PROCESSING' && (g_waiting === 'ENTRY_CLOSING' || g_waiting === 'PASSPORT' || g_waiting === 'FACE' || g_waiting === 'EXIT_OPENING' || g_waiting === 'EXIT');
+  if (inTxn && count >= 2) {
+    tailgate();
+  } else if (g_waiting === 'TAILGATE' && count <= 1) {
+    clearTailgate();
+  } else if (g_waiting === 'ENTER' && count >= 1) {
+    g_waiting = 'ENTRY_CLOSING';
     clearTimer();
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () { askPassport(); });
+    if (count >= 2) return tailgate();
+    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () {
+      if (g_waiting === 'ENTRY_CLOSING') askPassport();
+    });
   } else if (g_waiting === 'EXIT' && count === 0) {
     setTimeout(closeExit, 600);
     g_waiting = 'EXIT_CLOSING';
