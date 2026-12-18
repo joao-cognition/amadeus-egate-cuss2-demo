@@ -1,25 +1,28 @@
 import { Telemetry } from '../shared/telemetry';
 import { loadGateConfig } from '../shared/data';
-import * as legacy from './legacy/gate-skydev';
+import * as controller from './controller';
+import { skydevLane } from './legacy/skydev';
+import { cuss2Lane } from './cuss2/lane';
 
 const telemetry = new Telemetry('gate', process.env.TWIN_HUB, process.env.TELEMETRY_ECHO !== '0');
 const platform = process.env.GATE_PLATFORM ?? 'skydev';
 const gate = loadGateConfig();
 
-if (platform !== 'skydev') {
-  const error = `GATE_PLATFORM=${platform} is not supported by this build: device access is hard-wired to the SkyDev SDK v1 (src/vendor/skydev-sdk).`;
-  telemetry.emit('gate.state', { state: 'STARTING', platform, gateId: gate.gateId });
+try {
+  if (platform !== 'skydev' && platform !== 'cuss2') throw new Error('Unsupported GATE_PLATFORM');
+  const lane = platform === 'cuss2' ? cuss2Lane(gate, telemetry) : skydevLane(gate.gateId, telemetry);
+  await controller.start(telemetry, lane);
+} catch (cause) {
+  const error = cause instanceof Error ? cause.message : 'Gate startup failed';
   telemetry.emit('gate.fatal', { platform, error });
   console.error(`[gate] FATAL ${error}`);
   await telemetry.flush();
   process.exit(78);
 }
 
-legacy.start(telemetry);
-
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, async () => {
-    legacy.stop();
+    controller.stop();
     await telemetry.flush(500);
     process.exit(0);
   });
