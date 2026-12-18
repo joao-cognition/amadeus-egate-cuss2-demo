@@ -1,0 +1,6 @@
+{
+  "id": "05-expired-passport",
+  "title": "Expired passport is refused inside the lane",
+  "passengers": [{ "ref": "novak", "expect": { "decision": "REJECT", "reason": "PASSPORT_EXPIRED", "outcome": "returned" } }],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0, "exitDoorNeverOpened": true }
+}

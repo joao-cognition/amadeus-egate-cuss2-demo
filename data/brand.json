@@ -1,0 +1,8 @@
+{
+  "company": "Amadeus",
+  "product": "E-Gate Controller",
+  "airportName": "London Heathrow",
+  "terminal": "Terminal 5",
+  "airline": { "code": "ZZ", "name": "Nimbus Air" },
+  "accent": "#ffcc00"
+}

@@ -1,0 +1,7 @@
+{
+  "flights": [
+    { "carrier": "ZZ", "number": "1042", "from": "LHR", "to": "NCE", "date": "today", "gate": "B32", "std": "10:45", "status": "BOARDING" },
+    { "carrier": "ZZ", "number": "0417", "from": "LHR", "to": "OSL", "date": "today", "gate": "C11", "std": "11:20", "status": "GATE OPEN" },
+    { "carrier": "ZZ", "number": "2210", "from": "LHR", "to": "LIS", "date": "today", "gate": "B36", "std": "12:05", "status": "SCHEDULED" }
+  ]
+}

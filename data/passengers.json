@@ -1,0 +1,218 @@
+{
+  "_note": "Synthetic passengers for the emulator and scenario tests. No real people.",
+  "passengers": [
+    {
+      "ref": "okafor",
+      "name": "OKAFOR/AMARA",
+      "pnr": "XK7Q2M",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "014C",
+      "seq": "0042",
+      "cabin": "Y",
+      "passport": {
+        "number": "S1K4P0RT1",
+        "nationality": "GBR",
+        "dob": "1990-04-12",
+        "sex": "F",
+        "expiry": "+6y"
+      }
+    },
+    {
+      "ref": "lindqvist",
+      "name": "LINDQVIST/ERIK",
+      "pnr": "M3D8LP",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "021A",
+      "seq": "0057",
+      "cabin": "Y",
+      "passport": {
+        "number": "SE8812345",
+        "nationality": "SWE",
+        "dob": "1984-11-02",
+        "sex": "M",
+        "expiry": "+3y"
+      }
+    },
+    {
+      "ref": "tanaka",
+      "name": "TANAKA/YUKI",
+      "pnr": "Q9W2ER",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "003F",
+      "seq": "0011",
+      "cabin": "J",
+      "passport": {
+        "number": "TK4410982",
+        "nationality": "JPN",
+        "dob": "1979-07-30",
+        "sex": "F",
+        "expiry": "+8y"
+      }
+    },
+    {
+      "ref": "moreno",
+      "name": "MORENO/LUCIA",
+      "pnr": "ZP4T6Y",
+      "flight": "ZZ1042",
+      "date": "-1d",
+      "seat": "017B",
+      "seq": "0063",
+      "cabin": "Y",
+      "passport": {
+        "number": "ES0091234",
+        "nationality": "ESP",
+        "dob": "1995-01-21",
+        "sex": "F",
+        "expiry": "+4y"
+      }
+    },
+    {
+      "ref": "dubois",
+      "name": "DUBOIS/CLAIRE",
+      "pnr": "H2J5KL",
+      "flight": "ZZ0417",
+      "date": "today",
+      "seat": "009D",
+      "seq": "0024",
+      "cabin": "Y",
+      "passport": {
+        "number": "FR7723410",
+        "nationality": "FRA",
+        "dob": "1988-09-14",
+        "sex": "F",
+        "expiry": "+5y"
+      }
+    },
+    {
+      "ref": "singh",
+      "name": "SINGH/ARJUN",
+      "pnr": "B7N1VC",
+      "flight": "ZZ9999",
+      "date": "today",
+      "seat": "030A",
+      "seq": "0099",
+      "cabin": "Y",
+      "passport": {
+        "number": "IN5512098",
+        "nationality": "IND",
+        "dob": "1992-03-05",
+        "sex": "M",
+        "expiry": "+7y"
+      }
+    },
+    {
+      "ref": "novak",
+      "name": "NOVAK/PETRA",
+      "pnr": "R5T8YU",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "012E",
+      "seq": "0038",
+      "cabin": "Y",
+      "passport": {
+        "number": "CZ3318842",
+        "nationality": "CZE",
+        "dob": "1986-12-28",
+        "sex": "F",
+        "expiry": "-45d"
+      }
+    },
+    {
+      "ref": "brennan",
+      "name": "BRENNAN/LIAM",
+      "pnr": "W1E4RT",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "025C",
+      "seq": "0071",
+      "cabin": "Y",
+      "passport": {
+        "number": "IE2201765",
+        "nationality": "IRL",
+        "dob": "1999-06-17",
+        "sex": "M",
+        "expiry": "+9y"
+      }
+    },
+    {
+      "ref": "haddad",
+      "name": "HADDAD/OMAR",
+      "pnr": "K8L3MN",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "019D",
+      "seq": "0049",
+      "cabin": "Y",
+      "passport": {
+        "number": "LB6620371",
+        "nationality": "LBN",
+        "dob": "1981-02-09",
+        "sex": "M",
+        "expiry": "+2y"
+      },
+      "face": "mismatch"
+    },
+    {
+      "ref": "costa",
+      "name": "COSTA/BEATRIZ",
+      "pnr": "T6Y9UI",
+      "flight": "ZZ1042",
+      "date": "today",
+      "seat": "008A",
+      "seq": "0019",
+      "cabin": "Y",
+      "passport": {
+        "number": "PT1184420",
+        "nationality": "PRT",
+        "dob": "1993-10-03",
+        "sex": "F",
+        "expiry": "+5y"
+      }
+    }
+  ],
+  "crowd": {
+    "_note": "Name pool for generated passengers on flight ZZ1042 (dashboard 'Valid passenger' and 'Boarding rush').",
+    "names": [
+      "ADEYEMI/TOBI",
+      "BAKER/HOLLY",
+      "CHEN/WEI",
+      "DIAZ/MATEO",
+      "EKSTROM/SARA",
+      "FONTAINE/LEO",
+      "GARCIA/INES",
+      "HOLM/NILS",
+      "IVANOVA/MILA",
+      "JONES/OWEN",
+      "KOWALSKI/ANNA",
+      "LAURENT/HUGO",
+      "MENSAH/ESI",
+      "NAKAMURA/REN",
+      "OLSEN/FREYA",
+      "PATEL/RIYA",
+      "QUINN/ROSA",
+      "ROSSI/MARCO",
+      "SATO/HANA",
+      "TEIXEIRA/RUI",
+      "UYS/PIETER",
+      "VARGA/ZSOFIA",
+      "WEBER/JONAS",
+      "YILMAZ/ELIF",
+      "ZHANG/LIN"
+    ],
+    "nationalities": [
+      "GBR",
+      "FRA",
+      "DEU",
+      "ESP",
+      "ITA",
+      "NLD",
+      "SWE",
+      "IRL",
+      "PRT",
+      "POL"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run twin:build
+      - name: Raspberry Pi smoke test (mocked GPIO)
+        run: RPI_MOCK=1 npm run pi:smoke -- --mock
+      - name: shellcheck
+        run: shellcheck scripts/pi/deploy.sh
+
+  scenarios:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [skydev, cuss2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Scenario suite on the emulator (${{ matrix.platform }})
+        run: npm run scenarios -- --platform ${{ matrix.platform }} --speed 2
+      - name: Upload twin replays + report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenarios-${{ matrix.platform }}
+          path: artifacts/scenarios/${{ matrix.platform }}

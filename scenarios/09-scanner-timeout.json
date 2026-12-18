@@ -1,0 +1,9 @@
+{
+  "id": "09-scanner-timeout",
+  "title": "Scanner TIMEOUT, passenger walks away, next passenger boards",
+  "passengers": [
+    { "ref": "costa", "scan": ["timeout"], "expect": { "decision": "NONE", "outcome": "gave_up" } },
+    { "ref": "okafor", "expect": { "decision": "ACCEPT", "outcome": "passed" } }
+  ],
+  "expect": { "notices": ["TIMEOUT"], "alarms": [], "finalGateState": "READY", "breaches": 0 }
+}

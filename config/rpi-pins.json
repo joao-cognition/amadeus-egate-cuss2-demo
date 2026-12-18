@@ -1,0 +1,19 @@
+{
+  "_note": "BCM GPIO numbers. See docs/hardware/wiring.md.",
+  "entryServo": 12,
+  "exitServo": 13,
+  "servo": { "closedUs": 1000, "openUs": 2000, "travelMs": 600 },
+  "entryEndstop": 16,
+  "exitEndstop": 20,
+  "ledGreen": 17,
+  "ledAmber": 27,
+  "ledRed": 22,
+  "buzzer": 23,
+  "zones": [
+    { "name": "entry-half", "trig": 5, "echo": 6, "occupiedBelowMm": 450 },
+    { "name": "exit-half", "trig": 19, "echo": 26, "occupiedBelowMm": 450 }
+  ],
+  "zoneSampleMs": 120,
+  "scannerDevice": "auto",
+  "camera": { "enabled": false, "command": "rpicam-still", "args": ["-n", "-t", "1", "--width", "640", "--height", "480", "-o", "-"] }
+}

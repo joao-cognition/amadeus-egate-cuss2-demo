@@ -1,0 +1,7 @@
+{
+  "id": "07-tailgating",
+  "title": "Second person follows a valid passenger into the lane",
+  "tickets": ["SKY-102"],
+  "passengers": [{ "ref": "brennan", "tailgater": true, "expect": { "decision": "ACCEPT", "outcome": "passed" } }],
+  "expect": { "alarms": ["TAILGATING"], "alarmsCleared": true, "tailgater": "stepped_back", "finalGateState": "READY", "breaches": 0 }
+}

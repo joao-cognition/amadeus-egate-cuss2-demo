@@ -1,0 +1,9 @@
+{
+  "id": "03-wrong-flight-or-gate",
+  "title": "Passenger at the wrong gate, then an unknown flight",
+  "passengers": [
+    { "ref": "dubois", "expect": { "decision": "REJECT", "reason": "WRONG_GATE", "outcome": "turned_away" } },
+    { "ref": "singh", "expect": { "decision": "REJECT", "reason": "WRONG_FLIGHT", "outcome": "turned_away" } }
+  ],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0, "entryDoorNeverOpened": true }
+}

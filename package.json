@@ -1,0 +1,39 @@
+{
+  "name": "amadeus-egate-cuss2-demo",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Self-service e-gate controller, platform emulator, Raspberry Pi platform and digital twin.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "gate": "tsx src/gate/index.ts",
+    "platform": "tsx src/platform/main.ts",
+    "twin:server": "tsx src/twin-server/main.ts",
+    "twin:dev": "vite --config twin/vite.config.ts",
+    "twin:build": "vite build --config twin/vite.config.ts",
+    "demo": "tsx scripts/demo.ts",
+    "scenarios": "tsx src/scenarios/cli.ts",
+    "pi:smoke": "tsx scripts/pi/smoke-test.ts"
+  },
+  "dependencies": {
+    "bcbp": "^6.0.2",
+    "cuss2": "^2.3.93",
+    "cuss2-typescript-models": "^1.0.6",
+    "rxjs": "^7.8.2",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

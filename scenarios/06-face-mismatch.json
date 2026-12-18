@@ -1,0 +1,6 @@
+{
+  "id": "06-face-mismatch",
+  "title": "Live face does not match the passport holder",
+  "passengers": [{ "ref": "haddad", "expect": { "decision": "REJECT", "reason": "FACE_MISMATCH", "outcome": "returned" } }],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0, "exitDoorNeverOpened": true }
+}

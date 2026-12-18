@@ -1,0 +1,6 @@
+{
+  "id": "02-wrong-date",
+  "title": "Boarding pass for yesterday's flight",
+  "passengers": [{ "ref": "moreno", "expect": { "decision": "REJECT", "reason": "WRONG_DATE", "outcome": "turned_away" } }],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0, "entryDoorNeverOpened": true }
+}

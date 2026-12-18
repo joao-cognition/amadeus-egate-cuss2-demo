@@ -1,0 +1,16 @@
+{
+  "gateId": "B32",
+  "airport": "LHR",
+  "terminal": "5",
+  "deviceId": "6d1f6c2e-4b8a-4f0e-9a3c-5b2f7e1d9a32",
+  "requirePassport": true,
+  "requireFace": true,
+  "faceMatchThreshold": 0.8,
+  "timings": {
+    "rejectDisplayMs": 1800,
+    "passportWaitMs": 12000,
+    "faceWaitMs": 8000,
+    "mantrapEntryWaitMs": 6000,
+    "exitClearWaitMs": 6000
+  }
+}

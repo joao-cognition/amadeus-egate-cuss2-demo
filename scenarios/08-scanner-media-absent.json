@@ -1,0 +1,6 @@
+{
+  "id": "08-scanner-media-absent",
+  "title": "Scanner reports MEDIA_ABSENT, passenger re-presents the pass",
+  "passengers": [{ "ref": "tanaka", "scan": ["media_absent", "ok"], "expect": { "decision": "ACCEPT", "outcome": "passed" } }],
+  "expect": { "notices": ["MEDIA_ABSENT"], "alarms": [], "finalGateState": "READY", "breaches": 0 }
+}

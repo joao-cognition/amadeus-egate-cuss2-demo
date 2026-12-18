@@ -1,0 +1,6 @@
+{
+  "id": "01-valid-passenger",
+  "title": "Valid passenger boards",
+  "passengers": [{ "ref": "okafor", "expect": { "decision": "ACCEPT", "outcome": "passed" } }],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0 }
+}

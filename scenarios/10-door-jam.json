@@ -1,0 +1,7 @@
+{
+  "id": "10-door-jam",
+  "title": "Exit door jams: gate goes out of service and releases the passenger",
+  "faults": { "exitDoor": "jam" },
+  "passengers": [{ "ref": "costa", "expect": { "decision": "ACCEPT", "outcome": "returned" } }],
+  "expect": { "alarms": ["DOOR_JAM"], "finalGateState": "OUT_OF_SERVICE", "breaches": 0 }
+}

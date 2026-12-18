@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>E-Gate Twin - Before / After</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070d; font-family: Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 100%; padding: 10px; box-sizing: border-box; }
+      .pane { display: flex; flex-direction: column; min-height: 0; }
+      .tag { font-weight: 800; letter-spacing: .18em; font-size: 15px; padding: 8px 14px; border-radius: 8px 8px 0 0; width: max-content; }
+      .before .tag { background: #ff4d5e; color: #fff; }
+      .after .tag { background: #2fd27c; color: #04150b; }
+      iframe { flex: 1; border: 0; border-radius: 0 10px 10px 10px; width: 100%; background: #0a0f1c; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="pane before"><div class="tag" id="lt">BEFORE</div><iframe id="left"></iframe></div>
+      <div class="pane after"><div class="tag" id="rt">AFTER</div><iframe id="right"></iframe></div>
+    </div>
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+      const speed = q.get('speed') ?? '1';
+      const src = (name) => `./?replay=${encodeURIComponent(name)}&autoplay=1&embed=1&speed=${speed}`;
+      document.getElementById('left').src = src(q.get('left') ?? '');
+      document.getElementById('right').src = src(q.get('right') ?? '');
+      if (q.get('leftLabel')) document.getElementById('lt').textContent = q.get('leftLabel');
+      if (q.get('rightLabel')) document.getElementById('rt').textContent = q.get('rightLabel');
+    </script>
+  </body>
+</html>

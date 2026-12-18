@@ -1,0 +1,9 @@
+{
+  "id": "04-already-boarded",
+  "title": "Same boarding pass used twice",
+  "passengers": [
+    { "ref": "lindqvist", "expect": { "decision": "ACCEPT", "outcome": "passed" } },
+    { "ref": "lindqvist", "expect": { "decision": "REJECT", "reason": "ALREADY_BOARDED", "outcome": "turned_away" } }
+  ],
+  "expect": { "alarms": [], "finalGateState": "READY", "breaches": 0 }
+}
