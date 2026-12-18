@@ -171,6 +171,26 @@ export async function runScenario(s: Scenario, platform: GatePlatform, opts: { s
       const t = [...people.values()].find((p) => p.tailgater);
       check('tailgater outcome', x.tailgater, t?.phase ?? 'not seen');
     }
+    if (x.tailgater === 'stepped_back') {
+      // Check the independent lane observations, including the interval before
+      // the controller receives its next sensor poll.
+      const double = events.findIndex(e => e.type === 'presence' && Number(e.count) > 1);
+      const single = events.findIndex((e, i) => i > double && e.type === 'presence' && e.count === 1);
+      const closed = events.findIndex((e, i) => i > single && e.type === 'door.state' && e.door === 'entry' && e.state === 'CLOSED');
+      const held = events.slice(double, closed);
+      const alarm = events.filter(e => e.type === 'gate.alarm' && e.kind === 'TAILGATING');
+      check('alarm raised then cleared', 'true,false', alarm.map(e => e.active).join(','));
+      check('alarm cleared after single occupancy and entry closure', true,
+        double >= 0 && single > double && closed > single && events.indexOf(alarm[1]) > closed);
+      check('red light flashing during hold', true,
+        held.some(e => e.type === 'light.state' && e.color === 'red' && e.blink));
+      check('exit held until entry reclosed', true,
+        !held.some(e => e.door === 'exit' && (e.cmd === 'OPEN' || e.state === 'OPENING' || e.state === 'OPEN')));
+      check('identity checks paused during hold', true,
+        !held.some(e => e.type === 'device.enabled' && e.enabled && (e.device === 'docreader' || e.device === 'camera')));
+      check('boarding decisions', s.passengers.filter(p => p.expect.decision === 'ACCEPT').length,
+        decisions.filter(e => e.result === 'ACCEPT').length);
+    }
     if (x.breaches !== undefined) {
       check('tailgating breaches', x.breaches, events.filter((e) => e.type === 'world.passenger' && e.breach).length);
     }
