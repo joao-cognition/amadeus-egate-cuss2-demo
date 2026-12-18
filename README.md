@@ -1,11 +1,14 @@
 # Amadeus · E-gate integration lab
 
 Independent demo, not production software or an official product. **Synthetic
-documents and model gates only.** The live lane at B32 runs a legacy SkyDev
-controller. A second interface on the same lane speaks a subset of IATA CUSS 2.
+documents and model gates only.** B32 runs one boarding controller with two
+device adapters. Select the CUSS 2 profile for common-use devices or restart
+with SkyDev (the default) for rollback.
 
 ```sh
-make demo
+GATE_PLATFORM=cuss2 make demo
+# Rollback after stopping the previous run
+GATE_PLATFORM=skydev make demo
 ```
 
 Use Node 22 and Make. Visit [the 3D twin](http://localhost:7800), select
@@ -23,8 +26,8 @@ flowchart LR
   I[Scenario runner] -->|REST| V
   P[CUSS 2 platform :7700] --> V
   P -->|alternative backend| R[Pi model lane]
-  A -. SKY-101 OAuth + WS .-> P
-  A -. SKY-101 .-> S[Elevation AI sandbox]
+  A -->|CUSS 2 OAuth + WS| P
+  A -. untested .-> S[Elevation AI sandbox]
   V --> H[Telemetry hub :7800]
   A --> H
   H --> D[Digital twin / replay]
@@ -44,7 +47,7 @@ exercises the installed lane's two-occupant case. Replays land in `artifacts/`.
 |---|---|
 | `make test typecheck` | Domain, scanner and mock GPIO |
 | `make scenarios` | SkyDev gate and virtual lane |
-| `make scenarios-cuss2` | Same scenarios via CUSS 2; unsupported on main |
+| `make scenarios-cuss2` | Same scenarios via CUSS 2 with the SkyDev agent disabled |
 | `make pi-smoke-mock` | Scripted model lane, no hardware needed |
 
 CI uploads the scenario report and replay JSON for each platform. `PENDING`
@@ -54,6 +57,12 @@ and [SKY-102](demo/tickets/SKY-102.md). Export with
 Use [the replay list](http://localhost:7800/api/replays) and open
 `/?replay=FILENAME&autoplay=1`. Download the [live trace](http://localhost:7800/api/export)
 and put it under `demo/replays` to play it back.
+
+Compare scenario 01 on the virtual lane in the [before replay](http://localhost:7800/?replay=SKY-101-before--01-valid-passenger--cuss2.replay.json&autoplay=1)
+and [after replay](http://localhost:7800/?replay=SKY-101-after--01-valid-passenger--cuss2.replay.json&autoplay=1).
+The first stops at startup. The second shows activation, reads, door movement
+and the independent exit observation. Each suite writes its own `report.md`
+and `report.json` under `artifacts/scenarios/<platform>/`.
 
 The `bcbp` library decodes the first leg; gate assignment comes from
 `data/flights.json`, not the barcode. TD3 check digits, expiry and surname

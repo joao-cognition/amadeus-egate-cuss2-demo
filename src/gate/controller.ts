@@ -1,16 +1,12 @@
-/*
- * E-Gate lane controller v3.2 (SkyDev SD-400 build).
- *
- * Owns the lane: boarding pass -> flight checks -> entry door -> passport -> face -> exit door.
- * Device access goes straight through the SkyDev SDK (global handle, polled callbacks).
- */
-import * as SD from '../../vendor/skydev-sdk/skydev.js';
-import { decodeBoardingPass, type BoardingPass } from '../domain/boarding-pass';
-import { parseTd3 } from '../domain/mrz';
-import { BoardedRegistry, checkFace, checkFlight, checkNotBoarded, checkPassport, REASON_TEXT, type RejectReason } from '../domain/rules';
-import { loadFlights, loadGateConfig } from '../../shared/data';
-import { now } from '../../shared/clock';
-import type { Telemetry } from '../../shared/telemetry';
+import type { DoorName, LightColor } from '../shared/events';
+import type { DoorResult } from '../platform/hardware';
+import type { GateLane } from './lane';
+import { decodeBoardingPass, type BoardingPass } from './domain/boarding-pass';
+import { parseTd3 } from './domain/mrz';
+import { BoardedRegistry, checkFace, checkFlight, checkNotBoarded, checkPassport, REASON_TEXT, type RejectReason } from './domain/rules';
+import { loadFlights, loadGateConfig } from '../shared/data';
+import { now } from '../shared/clock';
+import type { Telemetry } from '../shared/telemetry';
 
 var CFG = loadGateConfig();
 var FLIGHTS = loadFlights();
@@ -19,26 +15,25 @@ var T: Telemetry;
 var g_state = 'STARTING';
 var g_txn = 0;
 var g_bp: BoardingPass | null = null;
-var g_mrz: any = null;
+var g_mrz: ReturnType<typeof parseTd3> | null = null;
 var g_pir = 0;
 var g_waiting: string | null = null;
 var g_timer: any = null;
-var g_poll: any = null;
-var g_led = -1;
+var g_led: string | undefined;
 var g_boarded = new BoardedRegistry();
 var g_txnStart = 0;
 
-function led(mask: number) {
-  if (mask === g_led) return;
-  g_led = mask;
-  SD.SkyDev_SetLed(mask);
-  var color = mask & SD.LED_RED ? 'red' : mask & SD.LED_AMBER ? 'amber' : mask & SD.LED_GREEN ? 'green' : 'off';
-  T.emit('gate.light', { color: color, blink: (mask & SD.LED_BLINK) !== 0 });
+function led(color: LightColor, blink = false) {
+  const key = color + blink;
+  if (key === g_led) return;
+  g_led = key;
+  lane.light(color, blink);
+  T.emit('gate.light', { color, blink });
 }
 
 function setState(s: string, extra?: any) {
   g_state = s;
-  T.emit('gate.state', Object.assign({ state: s, platform: 'skydev', sdk: 'SkyDev SDK v1.9.3', gateId: CFG.gateId }, extra || {}));
+  T.emit('gate.state', Object.assign({ state: s, platform: lane.platform, sdk: lane.sdk, gateId: CFG.gateId }, extra || {}));
 }
 
 function step(name: string, status: string, detail?: string) {
@@ -50,12 +45,16 @@ function clearTimer() {
   g_timer = null;
 }
 
-function door(which: number, cmd: number, cb: (rc: number) => void) {
-  var name = which === SD.DOOR_ENTRY ? 'entry' : 'exit';
-  T.emit('gate.door', { door: name, cmd: cmd === SD.DOOR_CMD_OPEN ? 'OPEN' : 'CLOSE' });
-  SD.SkyDev_DoorCmd(which, cmd, function (rc) {
-    if (rc !== SD.SKYDEV_OK) T.emit('gate.log', { level: 'error', msg: 'door ' + name + ' rc=' + rc });
-    cb(rc);
+function door(name: DoorName, cmd: 'OPEN' | 'CLOSE', cb: (result: DoorResult) => void) {
+  T.emit('gate.door', { door: name, cmd });
+  lane.door(name, cmd, (result) => {
+    if (result !== 'OK') {
+      T.emit('gate.log', { level: 'error', msg: 'door ' + name + ' ' + result });
+      if (g_state === 'OUT_OF_SERVICE') return;
+      if (result === 'BUSY') return outOfService('DOOR_BUSY', name + ' door busy');
+      if (cmd === 'CLOSE') return outOfService('DOOR_JAM', name + ' door jammed');
+    }
+    cb(result);
   });
 }
 
@@ -65,10 +64,10 @@ function goReady() {
   g_mrz = null;
   g_waiting = null;
   setState('READY');
-  led(SD.LED_GREEN);
-  SD.SkyDev_OcrEnable(0);
-  SD.SkyDev_CamEnable(0);
-  SD.SkyDev_BcrEnable(1);
+  led('green');
+  lane.enable('docreader', false);
+  lane.enable('camera', false);
+  lane.enable('scanner', true);
 }
 
 function passengerInfo() {
@@ -78,7 +77,7 @@ function passengerInfo() {
 function reject(reason: RejectReason, detail: string, inside: boolean) {
   clearTimer();
   T.emit('gate.decision', { txn: g_txn, result: 'REJECT', reason: reason, reasonText: REASON_TEXT[reason], detail: detail, passenger: passengerInfo(), stage: inside ? 'mantrap' : 'entry', ms: Date.now() - g_txnStart });
-  led(SD.LED_RED);
+  led('red');
   if (!inside) {
     g_timer = setTimeout(function () {
       T.emit('gate.txn.end', { txn: g_txn, outcome: 'REJECTED' });
@@ -86,10 +85,10 @@ function reject(reason: RejectReason, detail: string, inside: boolean) {
     }, CFG.timings.rejectDisplayMs);
     return;
   }
-  SD.SkyDev_OcrEnable(0);
-  SD.SkyDev_CamEnable(0);
-  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
-    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+  lane.enable('docreader', false);
+  lane.enable('camera', false);
+  door('entry', 'OPEN', function (rc) {
+    if (rc === 'JAMMED') return outOfService('DOOR_JAM', 'Entry door jammed');
     g_waiting = 'RETURN';
     if (g_pir === 0) onPirCount(0);
   });
@@ -99,25 +98,24 @@ function outOfService(kind: string, detail: string) {
   clearTimer();
   setState('OUT_OF_SERVICE', { reason: kind });
   T.emit('gate.alarm', { kind: kind, active: true, detail: detail });
-  led(SD.LED_RED);
-  SD.SkyDev_BcrEnable(0);
-  SD.SkyDev_OcrEnable(0);
-  SD.SkyDev_CamEnable(0);
+  led('red');
+  lane.enable('scanner', false);
+  lane.enable('docreader', false);
+  lane.enable('camera', false);
   // fail-safe: release anyone in the mantrap back through the entry door
-  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function () {
+  door('entry', 'OPEN', function () {
     g_waiting = 'RETURN_OOS';
     if (g_pir === 0) onPirCount(0);
   });
 }
 
-function onBarcode(dev: number, hex: string) {
+function onBarcode(raw: string) {
   if (g_state !== 'READY') return;
-  SD.SkyDev_BcrEnable(0);
-  var raw = SD.SkyDev_BcrStrip(hex);
+  lane.enable('scanner', false);
   g_txn++;
   g_txnStart = Date.now();
   setState('PROCESSING');
-  led(SD.LED_AMBER);
+  led('amber');
   T.emit('gate.txn.start', { txn: g_txn, raw: raw });
   step('bcbp', 'active');
   try {
@@ -141,15 +139,15 @@ function onBarcode(dev: number, hex: string) {
     return reject(bc.reason!, bc.detail, false);
   }
   step('boarded', 'ok', bc.detail);
-  door(SD.DOOR_ENTRY, SD.DOOR_CMD_OPEN, function (rc) {
-    if (rc === SD.SKYDEV_E_JAM) return outOfService('DOOR_JAM', 'Entry door jammed');
+  door('entry', 'OPEN', function (rc) {
+    if (rc === 'JAMMED') return outOfService('DOOR_JAM', 'Entry door jammed');
     g_waiting = 'ENTER';
     clearTimer();
     g_timer = setTimeout(function () {
       if (g_waiting !== 'ENTER') return;
       g_waiting = null;
       T.emit('gate.notice', { code: 'NO_ENTRY', message: 'Passenger did not enter' });
-      door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () { goReady(); });
+      door('entry', 'CLOSE', function () { goReady(); });
     }, CFG.timings.mantrapEntryWaitMs);
   });
 }
@@ -161,7 +159,7 @@ function askPassport() {
   }
   step('passport', 'active');
   g_waiting = 'PASSPORT';
-  SD.SkyDev_OcrEnable(1);
+  lane.enable('docreader', true);
   clearTimer();
   g_timer = setTimeout(function () {
     if (g_waiting !== 'PASSPORT') return;
@@ -170,11 +168,11 @@ function askPassport() {
   }, CFG.timings.passportWaitMs);
 }
 
-function onOcr(dev: number, hex: string) {
+function onOcr(data: string) {
   if (g_waiting !== 'PASSPORT') return;
-  SD.SkyDev_OcrEnable(0);
+  lane.enable('docreader', false);
   clearTimer();
-  var text = SD.SkyDev_HexToStr(hex).replace(/\r/g, '\n');
+  var text = data.replace(/\r/g, '\n');
   g_mrz = parseTd3(text, now().getUTCFullYear());
   var pc = checkPassport(g_mrz, g_bp!, now());
   if (!pc.ok) {
@@ -192,7 +190,7 @@ function askFace() {
   }
   step('face', 'active');
   g_waiting = 'FACE';
-  SD.SkyDev_CamEnable(1);
+  lane.enable('camera', true);
   clearTimer();
   g_timer = setTimeout(function () {
     if (g_waiting !== 'FACE') return;
@@ -201,11 +199,11 @@ function askFace() {
   }, CFG.timings.faceWaitMs);
 }
 
-function onCamera(dev: number, hex: string) {
+function onCamera(data: string) {
   if (g_waiting !== 'FACE') return;
-  SD.SkyDev_CamEnable(0);
+  lane.enable('camera', false);
   clearTimer();
-  var fc = checkFace(SD.SkyDev_HexToStr(hex), g_mrz, CFG.faceMatchThreshold);
+  var fc = checkFace(data, g_mrz!, CFG.faceMatchThreshold);
   if (!fc.ok) {
     step('face', 'fail', fc.detail);
     return reject(fc.reason!, fc.detail, true);
@@ -218,10 +216,10 @@ function accept() {
   g_waiting = null;
   g_boarded.add(g_bp!);
   T.emit('gate.decision', { txn: g_txn, result: 'ACCEPT', passenger: passengerInfo(), stage: 'mantrap', ms: Date.now() - g_txnStart });
-  led(SD.LED_GREEN | SD.LED_BLINK);
+  led('green', true);
   step('doors', 'active', 'Exit door opening');
-  door(SD.DOOR_EXIT, SD.DOOR_CMD_OPEN, function (rc) {
-    if (rc === SD.SKYDEV_E_JAM) {
+  door('exit', 'OPEN', function (rc) {
+    if (rc === 'JAMMED') {
       step('doors', 'fail', 'Exit door jammed');
       return outOfService('DOOR_JAM', 'Exit door jammed');
     }
@@ -237,7 +235,7 @@ function accept() {
 function closeExit() {
   g_waiting = null;
   clearTimer();
-  door(SD.DOOR_EXIT, SD.DOOR_CMD_CLOSE, function () {
+  door('exit', 'CLOSE', function () {
     step('doors', 'ok', 'Passenger through');
     T.emit('gate.txn.end', { txn: g_txn, outcome: 'BOARDED' });
     goReady();
@@ -248,78 +246,63 @@ function onPirCount(count: number) {
   if (g_waiting === 'ENTER' && count >= 1) {
     g_waiting = null;
     clearTimer();
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () { askPassport(); });
+    door('entry', 'CLOSE', function () { askPassport(); });
   } else if (g_waiting === 'EXIT' && count === 0) {
-    setTimeout(closeExit, 600);
+    clearTimer();
+    g_timer = setTimeout(closeExit, 600);
     g_waiting = 'EXIT_CLOSING';
   } else if (g_waiting === 'RETURN' && count === 0) {
     g_waiting = null;
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () {
+    door('entry', 'CLOSE', function () {
       T.emit('gate.txn.end', { txn: g_txn, outcome: 'REJECTED' });
       goReady();
     });
   } else if (g_waiting === 'RETURN_OOS' && count === 0) {
     g_waiting = null;
-    door(SD.DOOR_ENTRY, SD.DOOR_CMD_CLOSE, function () {
+    door('entry', 'CLOSE', function () {
       T.emit('gate.txn.end', { txn: g_txn, outcome: 'OUT_OF_SERVICE' });
     });
   }
 }
 
-function onPir(dev: number, hex: string) {
-  g_pir = parseInt(hex, 16);
+function onPir(count: number) {
+  g_pir = count;
   T.emit('gate.presence', { count: g_pir });
   onPirCount(g_pir);
 }
 
-function onBcrError(dev: number, hex: string) {
+function onBcrError(n: string) {
   if (g_state !== 'READY') return;
-  var code = parseInt(hex, 16);
-  var n = code === SD.BCR_ERR_TIMEOUT ? 'TIMEOUT' : code === SD.BCR_ERR_NOREAD ? 'MEDIA_ABSENT' : 'READ_ERROR';
   T.emit('gate.notice', { code: n, message: n === 'TIMEOUT' ? 'Scan timed out, please try again' : 'Boarding pass not detected, please present it again' });
-  led(SD.LED_AMBER | SD.LED_BLINK);
-  setTimeout(function () { if (g_state === 'READY') { g_led = -1; led(SD.LED_GREEN); } }, 1500);
+  led('amber', true);
+  setTimeout(function () { if (g_state === 'READY') { g_led = undefined; led('green'); } }, 1500);
 }
 
-function onDoorState(dev: number, hex: string) {
-  var st = parseInt(hex, 16);
-  if (st === SD.DOOR_ST_JAM && g_state !== 'OUT_OF_SERVICE') T.emit('gate.log', { level: 'warn', msg: 'door ' + dev + ' reports JAM' });
-}
+let lane: GateLane;
 
-function onLink() {
-  if (g_state === 'OFFLINE') return;
-  clearInterval(g_poll);
-  setState('OFFLINE', { error: 'SkyDev agent link lost' });
-  setTimeout(function () { start(T); }, 2000);
-}
-
-export function start(telemetry: Telemetry) {
+export async function start(telemetry: Telemetry, devices: GateLane) {
   T = telemetry;
+  lane = devices;
   setState('STARTING');
-  var agent = process.env.SKYDEV_AGENT || '127.0.0.1:7701';
-  SD.SkyDev_RegisterCallback(SD.EVT_BCR_DATA, onBarcode);
-  SD.SkyDev_RegisterCallback(SD.EVT_BCR_ERR, onBcrError);
-  SD.SkyDev_RegisterCallback(SD.EVT_OCR_DATA, onOcr);
-  SD.SkyDev_RegisterCallback(SD.EVT_CAM_FRAME, onCamera);
-  SD.SkyDev_RegisterCallback(SD.EVT_PIR_COUNT, onPir);
-  SD.SkyDev_RegisterCallback(SD.EVT_DOOR_STATE, onDoorState);
-  SD.SkyDev_RegisterCallback(SD.EVT_LINK, onLink);
-  SD.SkyDev_Init(agent, 'EGATE-' + CFG.gateId, function (rc, banner) {
-    if (rc !== SD.SKYDEV_OK) {
-      setState('OFFLINE', { error: 'SkyDev init failed rc=' + rc });
-      return;
-    }
-    T.emit('gate.log', { level: 'info', msg: 'SkyDev agent ' + banner });
-    SD.SkyDev_PirEnable(1);
-    g_led = -1;
-    clearInterval(g_poll);
-    g_poll = setInterval(SD.SkyDev_Poll, 40);
-    goReady();
+  await lane.start({
+    barcode: onBarcode,
+    scannerError: onBcrError,
+    passport: onOcr,
+    camera: onCamera,
+    presence: onPir,
+    ready() {
+      g_led = undefined;
+      goReady();
+    },
+    offline(error) {
+      clearTimer();
+      g_waiting = null;
+      setState('OFFLINE', { error });
+    },
   });
 }
 
 export function stop() {
-  clearInterval(g_poll);
   clearTimer();
-  SD.SkyDev_Shutdown();
+  lane.stop();
 }
